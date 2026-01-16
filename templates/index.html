@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLOps A/B Test Control Center</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-color: #c9d1d9;
+            --accent-color: #58a6ff;
+            --success-color: #238636;
+            --production-color: #f78166; /* Orange */
+            --staging-color: #a371f7;    /* Purple */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--accent-color);
+            margin-bottom: 2rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .control-panel {
+            grid-column: 1 / -1;
+            text-align: center;
+        }
+
+        input[type=range] {
+            width: 80%;
+            margin: 20px 0;
+            accent-color: var(--accent-color);
+        }
+
+        .btn {
+            background-color: var(--success-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            font-weight: bold;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            transform: scale(1.02);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        #traffic-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .log-box {
+            background-color: #000;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            border-bottom: 1px solid #222;
+            padding-bottom: 4px;
+        }
+
+        .tag {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .tag-prod { background-color: rgba(247, 129, 102, 0.2); color: var(--production-color); border: 1px solid var(--production-color); }
+        .tag-stage { background-color: rgba(163, 113, 247, 0.2); color: var(--staging-color); border: 1px solid var(--staging-color); }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>MLOps A/B Testing Dashboard</h1>
+
+    <div class="container">
+        <!-- Control Panel -->
+        <div class="card control-panel">
+            <h2>🚦 Traffic Control</h2>
+            <p>Adjust traffic routed to <b>Staging</b> model.</p>
+            <input type="range" id="traffic-slider" min="0" max="1" step="0.1" value="0.5" oninput="updateLabel(this.value)" onchange="setTraffic(this.value)">
+            <p>Staging Probability: <span id="traffic-value">50%</span></p>
+        </div>
+
+        <!-- Client Simulator -->
+        <div class="card">
+            <h2>🛒 Client Simulator</h2>
+            <p>Simulate a user making a prediction request.</p>
+            <button class="btn" onclick="makePrediction()">🚀 Make Prediction</button>
+            <hr style="border-color: #30363d; margin: 20px 0;">
+            <div id="latest-result">
+                <div>Model Used: <span id="res-model">-</span></div>
+                <div>Prediction: <span id="res-pred">-</span></div>
+            </div>
+        </div>
+
+        <!-- Live Logs -->
+        <div class="card">
+            <h2>📊 Live Request Log</h2>
+            <div class="log-box" id="log-box">
+                <!-- Logs appear here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = window.location.origin;
+
+        function updateLabel(val) {
+            document.getElementById('traffic-value').innerText = Math.round(val * 100) + '%';
+        }
+
+        async function setTraffic(val) {
+            try {
+                const res = await fetch(API_URL + '/traffic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({split: parseFloat(val)})
+                });
+                const data = await res.json();
+                console.log(data.message);
+                logEvent('SYSTEM', `Traffic Split changed to ${val}`);
+            } catch (e) {
+                console.error(e);
+                logEvent('ERROR', 'Failed to update traffic');
+            }
+        }
+
+        async function makePrediction() {
+            const userId = 'user_' + Math.floor(Math.random() * 1000);
+            const payload = {
+                user_id: userId,
+                features: { 
+                    "Id": 1, "WeekofPurchase": 237, "StoreID": 1, "PriceCH": 1.75, "PriceMM": 1.99, 
+                    "DiscCH": 0, "DiscMM": 0, "SpecialCH": 0, "SpecialMM": 0, "LoyalCH": 0.5, 
+                    "SalePriceMM": 1.99, "SalePriceCH": 1.75, "PriceDiff": 0.24, "Store7": 0, 
+                    "PctDiscMM": 0, "PctDiscCH": 0, "ListPriceDiff": 0.24, "STORE": 1 
+                }
+            };
+
+            try {
+                const res = await fetch(API_URL + '/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                // Update UI
+                const modelTag = data.model_used.includes('Production') ? 
+                    `<span class="tag tag-prod">${data.model_used}</span>` : 
+                    `<span class="tag tag-stage">${data.model_used}</span>`;
+                
+                document.getElementById('res-model').innerHTML = modelTag;
+                document.getElementById('res-pred').innerText = data.prediction;
+
+                logEvent('REQUEST', `${userId} served by ${data.model_used} -> Pred: ${data.prediction}`);
+
+            } catch (e) {
+                console.error(e);
+                logEvent('ERROR', 'Prediction failed');
+            }
+        }
+
+        function logEvent(type, msg) {
+            const box = document.getElementById('log-box');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span style="color:#8b949e">[${time}]</span> <b>${type}:</b> ${msg}`;
+            box.insertBefore(entry, box.firstChild);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+services:
+  automl-app:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow-server:5000
+    depends_on:
+      - mlflow-server
+    volumes:
+      - ./logs:/app/logs
+      - ./models:/app/models
+
+  mlflow-server:
+    image: ghcr.io/mlflow/mlflow:v2.12.1
+    command: mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root /mlartifacts --host 0.0.0.0 --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlruns
+      - ./mlartifacts:/mlartifacts
+      - ./mlflow.db:/mlflow.db
+
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - _AIRFLOW_DB_UPGRADE=true
+      - _AIRFLOW_WWW_USER_CREATE=true
+      - _AIRFLOW_WWW_USER_USERNAME=admin
+      - _AIRFLOW_WWW_USER_PASSWORD=admin
+      - MLFLOW_TRACKING_URI=http://mlflow-server:5000
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./train_model.py:/opt/airflow/train_model.py
+      - ./data:/opt/airflow/data
+      - ./mlruns:/opt/airflow/mlruns (optional, for local reference)
+      - ./requirements.txt:/opt/airflow/requirements.txt
+      - ./mlartifacts:/mlartifacts
+    command: airflow standalone

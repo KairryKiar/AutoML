@@ -1,0 +1,13 @@
+__pycache__
+venv
+.git
+.gitignore
+.dockerignore
+logs
+mlruns
+mlflow.db
+mlartifacts
+*.pyc
+*.pyo
+*.pyd
+.DS_Store

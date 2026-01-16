@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+mlruns/
+mlartifacts/
+logs/
+*.db
+.venv
+env/
+.directory
+.DS_Store

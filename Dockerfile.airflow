@@ -1,0 +1,7 @@
+FROM apache/airflow:2.8.0
+
+USER root
+RUN apt-get update && apt-get install -y libgomp1 && apt-get clean
+
+USER airflow
+RUN pip install --no-cache-dir pycaret pandas mlflow "joblib<1.4"
